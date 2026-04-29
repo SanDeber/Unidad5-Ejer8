@@ -55,7 +55,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			return;
 		}
 
-		jwtService.parseValidClaims(token).ifPresent(claims -> {
+		jwtService.parseValidClaims(token).filter(jwtService::isAccessToken).ifPresent(claims -> {
 			String username = claims.getSubject();
 			if (username == null || username.isBlank()) {
 				return;
@@ -66,15 +66,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 						new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 				authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 				SecurityContextHolder.getContext().setAuthentication(authentication);
-			} catch (UsernameNotFoundException ignored) {
-				// Token válido pero usuario ya no existe: no rellenar el contexto.
-			}
+			} catch (UsernameNotFoundException ignored) {}
 		});
 
 		filterChain.doFilter(request, response);
 	}
 
-	/** Rutas públicas: no validar JWT ni cargar usuario (menos trabajo y sin consultas innecesarias). */
 	private boolean shouldNotProcess(HttpServletRequest request) {
 		String path = request.getServletPath();
 		return path.startsWith("/auth/")

@@ -25,11 +25,6 @@ public class SecurityConfig {
         return configuration.getAuthenticationManager();
     }
 
-    /**
-     * Sin sesión en servidor ({@link SessionCreationPolicy#STATELESS}): la autenticación va en cada petición vía JWT.
-     * El {@link JwtAuthenticationFilter} se ejecuta antes de {@link UsernamePasswordAuthenticationFilter} para
-     * rellenar el {@code SecurityContext} cuando hay cabecera {@code Authorization: Bearer ...} válida.
-     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter)
             throws Exception {

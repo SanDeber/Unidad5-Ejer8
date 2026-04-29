@@ -15,15 +15,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import io.jsonwebtoken.security.Keys;
 
-/**
- * Firma y valida JWT con HMAC-SHA256: el subject identifica al usuario; el claim de roles usa el nombre
- * definido en {@link JwtClaimNames#ROLES}. La caducidad viene de {@code app.jwt.expiration-ms} (claim {@code exp}).
- */
 @Service
 @RequiredArgsConstructor
 public class JwtService {
 
 	private static final int MIN_SECRET_BYTES = 32;
+	private static final String TOKEN_TYPE_ACCESS = "access";
+	private static final String TOKEN_TYPE_REFRESH = "refresh";
 
 	private final JwtProperties properties;
 	
@@ -42,21 +40,31 @@ public class JwtService {
 		signingKey = Keys.hmacShaKeyFor(keyBytes);
 	}
 
-	public String generateToken(String username, Collection<String> roles) {
+	public String generateAccessToken(String username, Collection<String> roles) {
 		Instant now = Instant.now();
-		Instant expiry = now.plusMillis(properties.expirationMs());
+		Instant expiry = now.plusMillis(properties.accessExpirationMs());
 		return Jwts.builder()
 				.subject(username)
 				.claim(JwtClaimNames.ROLES, List.copyOf(roles))
+				.claim(JwtClaimNames.TOKEN_TYPE, TOKEN_TYPE_ACCESS)
 				.issuedAt(Date.from(now))
 				.expiration(Date.from(expiry))
 				.signWith(signingKey, Jwts.SIG.HS256)
 				.compact();
 	}
 
-	/**
-	 * Parsea y verifica firma y fechas. Ante cualquier {@link JwtException} devuelve vacío (sin relanzar ni loguear detalles).
-	 */
+	public String generateRefreshToken(String username) {
+		Instant now = Instant.now();
+		Instant expiry = now.plusMillis(properties.refreshExpirationMs());
+		return Jwts.builder()
+				.subject(username)
+				.claim(JwtClaimNames.TOKEN_TYPE, TOKEN_TYPE_REFRESH)
+				.issuedAt(Date.from(now))
+				.expiration(Date.from(expiry))
+				.signWith(signingKey, Jwts.SIG.HS256)
+				.compact();
+	}
+
 	public Optional<Claims> parseValidClaims(String token) {
 		if (token == null || token.isBlank()) {
 			return Optional.empty();
@@ -79,5 +87,13 @@ public class JwtService {
 			return list.stream().map(Object::toString).toList();
 		}
 		return List.of();
+	}
+
+	public boolean isRefreshToken(Claims claims) {
+		return TOKEN_TYPE_REFRESH.equals(claims.get(JwtClaimNames.TOKEN_TYPE, String.class));
+	}
+
+	public boolean isAccessToken(Claims claims) {
+		return TOKEN_TYPE_ACCESS.equals(claims.get(JwtClaimNames.TOKEN_TYPE, String.class));
 	}
 }

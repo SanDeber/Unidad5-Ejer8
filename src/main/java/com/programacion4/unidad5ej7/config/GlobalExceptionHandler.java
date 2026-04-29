@@ -14,11 +14,6 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /**
-     * Maneja las excepciones personalizadas
-     * @param ex La excepción personalizada
-     * Captura las excepciones personalizadas y las convierte en una respuesta HTTP con el estado de la excepción
-     */
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<BaseResponse<Object>> handleCustomException(CustomException ex) {
         BaseResponse<Object> response = BaseResponse.builder()
@@ -30,11 +25,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, ex.getStatus());
     }
 
-    /**
-     * Maneja las excepciones de validación
-     * @param ex La excepción de validación
-     * @return La respuesta HTTP con el estado de la excepción
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<BaseResponse<Object>> handleValidation(MethodArgumentNotValidException ex) {
         List<String> errors = ex.getBindingResult().getFieldErrors().stream()
@@ -50,14 +40,8 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(response);
     }
 
-    /**
-     * Maneja las excepciones genéricas
-     * @param ex La excepción genérica
-     * @return La respuesta HTTP con el estado de la excepción
-     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<BaseResponse<Object>> handleGeneric(Exception ex) {
-        // En producción, no mostrar el ex.getMessage() detallado para evitar fugas de info
         BaseResponse<Object> response = BaseResponse.builder()
                 .message("Ocurrió un error inesperado")
                 .errors(List.of("Contacte al administrador"))

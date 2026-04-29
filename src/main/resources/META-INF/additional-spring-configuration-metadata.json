@@ -1,0 +1,20 @@
+{
+  "properties": [
+    {
+      "name": "app.jwt.secret",
+      "type": "java.lang.String"
+    },
+    {
+      "name": "app.jwt.access-expiration-ms",
+      "type": "java.lang.Long"
+    },
+    {
+      "name": "app.jwt.refresh-expiration-ms",
+      "type": "java.lang.Long"
+    },
+    {
+      "name": "app.jwt.algorithm",
+      "type": "java.lang.String"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.programacion4.unidad5ej7.auth.services.impl;
 
 import com.programacion4.unidad5ej7.auth.dtos.request.LoginRequestDto;
+import com.programacion4.unidad5ej7.auth.dtos.request.RefreshTokenRequestDto;
 import com.programacion4.unidad5ej7.auth.dtos.request.RegisterRequestDto;
 import com.programacion4.unidad5ej7.auth.dtos.response.AuthResponseDto;
 import com.programacion4.unidad5ej7.auth.jwt.JwtProperties;
@@ -36,10 +37,6 @@ public class AuthService implements IAuthService {
 	private final JwtService jwtService;
 	private final JwtProperties jwtProperties;
 
-
-	/**
-	 * Registro: rechaza username duplicado, codifica la contraseña y guarda el usuario con rol por defecto.
-	 */
 	@Transactional
 	@Override
 	public void register(RegisterRequestDto request) {
@@ -54,34 +51,49 @@ public class AuthService implements IAuthService {
 		userRepository.save(user);
 	}
 
-	/**
-	 * Login: el {@link AuthenticationManager} valida credenciales; si son correctas se emite un JWT con los
-	 * mismos nombres de rol que {@link UserDetails#getAuthorities()}.
-	 */
 	@Override
 	public AuthResponseDto login(LoginRequestDto request) {
 		try {
-			// Encapsular la autenticación en un try-catch para manejar el caso de credenciales inválidas
-			// Si las credenciales son inválidas, se lanza una excepción de tipo InvalidCredentialsException
 			Authentication authentication = authenticationManager.authenticate(
 				UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password())
 			);
-
-			// Obtener el usuario autenticado
 			UserDetails principal = (UserDetails) authentication.getPrincipal();
-
-			// Obtener los roles del usuario
 			var roles = principal.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+			String accessToken = jwtService.generateAccessToken(principal.getUsername(), roles);
+			String refreshToken = jwtService.generateRefreshToken(principal.getUsername());
 
-			// Generar el token JWT
-			String accessToken = jwtService.generateToken(principal.getUsername(), roles);
-
-			// Devolver el token JWT
-			return new AuthResponseDto(accessToken, TOKEN_TYPE_BEARER, jwtProperties.expirationMs());
-
-			// Si las credenciales son inválidas, se lanza una excepción de tipo InvalidCredentialsException
+			return new AuthResponseDto(
+					accessToken,
+					refreshToken,
+					TOKEN_TYPE_BEARER,
+					jwtProperties.accessExpirationMs(),
+					jwtProperties.refreshExpirationMs());
 		} catch (BadCredentialsException e) {
 			throw new InvalidCredentialsException();
 		}
+	}
+
+	@Override
+	public AuthResponseDto refresh(RefreshTokenRequestDto request) {
+		var claims = jwtService.parseValidClaims(request.refreshToken())
+				.filter(jwtService::isRefreshToken)
+				.orElseThrow(InvalidCredentialsException::new);
+
+		String username = claims.getSubject();
+		if (username == null || username.isBlank()) {
+			throw new InvalidCredentialsException();
+		}
+
+		UserEntity user = userRepository.findByUsername(username)
+				.orElseThrow(InvalidCredentialsException::new);
+		var roles = java.util.List.of(user.getRole().name());
+
+		String newAccessToken = jwtService.generateAccessToken(user.getUsername(), roles);
+		return new AuthResponseDto(
+				newAccessToken,
+				null,
+				TOKEN_TYPE_BEARER,
+				jwtProperties.accessExpirationMs(),
+				jwtProperties.refreshExpirationMs());
 	}
 }
